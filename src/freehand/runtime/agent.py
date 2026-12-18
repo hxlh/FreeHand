@@ -54,6 +54,7 @@ try:                                   # imported as freehand.runtime.agent
     from . import auth as _auth
     from . import providers as _providers
     from . import compaction as _compaction
+    from . import context_reminder as _reminder
     from . import progress as _progress
     from . import shellenv as _shellenv
     from . import calltrace as _trace
@@ -62,6 +63,7 @@ except ImportError:                    # run as a script (container mode): its o
     import auth as _auth  # noqa: E402
     import providers as _providers  # noqa: E402
     import compaction as _compaction  # noqa: E402
+    import context_reminder as _reminder
     import progress as _progress  # noqa: E402
     import shellenv as _shellenv  # noqa: E402
     import calltrace as _trace  # noqa: E402
@@ -899,6 +901,7 @@ class Agent:
             if not isinstance(data, dict):
                 raise ValueError("config.json must be a JSON object")
             _compaction.validate(data.get("compaction"))
+            _reminder.validate(data.get("context_reminder"))
             if "progress_updates" in data and type(data["progress_updates"]) is not bool:
                 raise ValueError("progress_updates must be true or false")
         except Exception as exc:  # noqa: BLE001
@@ -1688,6 +1691,11 @@ class Agent:
         start_turn = self.meta["turn"]
         empty_replies = 0
         progress = _progress.Reminder() if self.cfg.get("progress_updates") is True else None
+        try:
+            reminder = _reminder.settings(self.cfg.get("context_reminder"))
+        except ValueError as exc:
+            self.notes.append(f"[harness] Context reminders disabled: {exc}")
+            reminder = _reminder.DEFAULTS
         overflow_compacted = False
         while True:
             m = self.meta
@@ -1713,8 +1721,19 @@ class Agent:
                     self.append_note(note)
                     self.journal("progress_reminder", count=progress.sent)
                     self.save_transcript()
+            window = self.cfg.get("context_window")
+            track_context = reminder["enabled"] and type(window) is int and window > 0
+            if track_context:
+                tokens = _compaction.context_tokens(self)
+                level = _reminder.level(reminder, m, tokens, window)
+                if level:
+                    path = str(self.h / "transcript.json")
+                    self.append_note(_reminder.note(level, tokens, window, path, reminder["target_ratio"]))
+                    self.journal("context_reminder", level=level, context_tokens_est=tokens, context_window=window)
+                    self.save_transcript()
             self.observe("model_call", turn=m["turn"])
-            checkpoint = _compaction.usage_checkpoint(self) if _compaction.settings(self.cfg)["enabled"] else None
+            track_usage = track_context or _compaction.settings(self.cfg)["enabled"]
+            checkpoint = _compaction.usage_checkpoint(self) if track_usage else None
             try:
                 resp = self.call_model()
             except ModelError as exc:

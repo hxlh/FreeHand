@@ -45,7 +45,8 @@ INTERACTIVE_NOTE = ("\nThis is an interactive session with a person. A reply wit
                     "shown to them; their next message continues the session.\n")
 USER_SETTINGS = ("model", "reasoning_effort", "api_base", "auth", "api_key_env", "bash_timeout_s", "request_extra",
                  "shell_environment_policy", "retry_budget_s", "request_max_retries", "stream_max_retries",
-                 "unbounded_connection_retries", "stream_idle_timeout_ms", "compaction", "progress_updates",
+                 "unbounded_connection_retries", "stream_idle_timeout_ms", "compaction", "context_reminder",
+                 "progress_updates",
                  "next_question", "send_reasoning",
                  "context_window", "max_output_tokens", "model_options", "service_tier")
 RETRY_BUDGET_S = None
@@ -175,8 +176,10 @@ def read_settings() -> dict[str, Any]:
         raise SettingsError(f"{path} must hold a JSON object ({{...}}), not {type(data).__name__}. Fix it, or move "
                             "the file away to start from the defaults.")
     from freehand.runtime.compaction import validate
+    from freehand.runtime import context_reminder
     try:
         validate(data.get("compaction"))
+        context_reminder.validate(data.get("context_reminder"))
     except ValueError as exc:
         raise SettingsError(f"{path}: {exc}") from None
     return data
