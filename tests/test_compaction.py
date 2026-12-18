@@ -420,3 +420,8 @@ def test_fallback_summarizes_once_on_overflow_then_retries(tmp_path):
     assert a.run_turn(interactive=True) == ("replied", "finished")
     assert seen == [False, True, False]
 
+
+def test_explicit_summaries_ignore_fallback_switches(tmp_path):
+    a, _ = agent(tmp_path, compaction={"enabled": True, "fallback_on_threshold": False, "fallback_on_overflow": False})
+    seen = summarizing(a)
+    assert a.compact_context() and seen == [True]
