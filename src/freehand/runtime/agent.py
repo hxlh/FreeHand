@@ -1396,9 +1396,10 @@ class Agent:
 
     def compact_context(self, *, force: bool = False) -> bool:
         opts = _compaction.settings(self.cfg)
+        # Only the fallback is optional here; explicitly requested rolling summaries still use their own threshold.
+        if not force and not opts["enabled"] and not opts["fallback_on_threshold"]:
+            return False
         before = _compaction.context_tokens(self)
-        # Off, compaction is still a last resort at the window's edge: a turn that overflows is lost anyway, and a
-        # model that keeps its own context short never gets there. The person's start point is for opting in.
         limit = _compaction.threshold(self.cfg, opts if opts["enabled"] else {**opts, "threshold_tokens": None})
         if not force and (limit is None or before <= limit):
             return False
@@ -1741,7 +1742,8 @@ class Agent:
                 if exc.status == 400 and re.search(r"\beffort\b|\breasoning_effort\b", exc.body, re.I):
                     return "error", self.failure_text(exc)
                 if _compaction.overflow(exc):
-                    if not overflow_compacted and self.compact_context(force=True):
+                    retry = not overflow_compacted and _compaction.settings(self.cfg)["fallback_on_overflow"]
+                    if retry and self.compact_context(force=True):
                         overflow_compacted = True
                         continue
                     window = f" of {int(self.cfg['context_window']):,}" if self.cfg.get("context_window") else ""
