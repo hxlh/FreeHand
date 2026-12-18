@@ -86,3 +86,32 @@ def test_fallback_before_reminder(tmp_path):
         assert 'Estimated input:' not in str(server.requests)
     finally:
         server.close()
+
+
+@pytest.mark.parametrize('allow,again', [(False, False), (True, False), (True, True)])
+def test_critical_before_overflow_fallback(tmp_path, allow, again):
+    a, mod = agent(tmp_path, context_window=300000, context_reminder={'enabled': True},
+                   compaction={'enabled': False, 'fallback_on_threshold': False, 'fallback_on_overflow': allow})
+    a.meta['compaction_usage'] = {**compaction.usage_checkpoint(a), 'tokens': 294000}
+    seen = []
+
+    def respond():
+        seen.append(a._compacting)
+        if len(seen) == 1:
+            assert 'CRITICAL:' in str(a.items[-1])
+        if not a._compacting and (len(seen) == 1 or again):
+            raise mod.ModelError(400, 'prompt is too long')
+        return {'status': 'completed', 'output': [say('checkpoint' if a._compacting else 'done')],
+                'usage': {'input_tokens': 100, 'output_tokens': 20}}
+
+    a.call_model = respond
+    status, _ = a.run_turn(interactive=True)
+    assert status == ('replied' if allow and not again else 'context_full')
+    assert seen == ([False, True, False] if allow else [False])
+
+
+@pytest.mark.parametrize('key', ['fallback_on_threshold', 'fallback_on_overflow'])
+def test_fallback_flags_are_boolean(key):
+    assert compaction.settings({})[key] is True
+    with pytest.raises(ValueError, match=key):
+        compaction.validate({key: 1})
