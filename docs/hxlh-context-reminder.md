@@ -15,13 +15,18 @@
 
 ## 配置和行为
 
-默认关闭。示例为会话 config.json 的字段（全局设置用于创建新会话）：
+提醒默认关闭。以下为 Kettu 推荐配置，写入会话 config.json 的字段（全局设置用于创建新会话）：
 
 ```json
 {
   "context_reminder": {
     "enabled": true, "warning_ratio": 0.90, "critical_ratio": 0.98,
     "reset_ratio": 0.85, "repeat_interval": 5, "target_ratio": 0.70
+  },
+  "compaction": {
+    "enabled": false,
+    "fallback_on_threshold": false,
+    "fallback_on_overflow": true
   }
 }
 ```
@@ -34,7 +39,17 @@ FREEHAND_CONTEXT_CRITICAL_RATIO（小数比例），覆盖会话配置。warning
 append_note 提醒。不改变系统提示，不向摘要请求注入，不强制模型编辑。记录用量和级别，不记正文。
 复用 compaction 的实际输入基准加增量估算；历史或请求改变时回退到估算，不能保证服务端接受请求。
 
-**兜底优先**：v0.1.5 即使 compaction.enabled=false 仍在超过 window - reserve_tokens 时尝试摘要。
-300000 窗口默认保留 16384，超过 283616 可能先压缩，成功后不再需要 98% 提醒。
-若希望 98%（294000）先提醒，可显式设置 `compaction: {"enabled": false, "reserve_tokens": 4096}`；
-这会减少安全余量，且大输出可能跨过两个阈值。默认不修改此设置。服务端溢出重试沿用上游行为。
+## 两种兜底独立控制
+
+两个布尔开关均默认 `true`，未配置时兼容 v0.1.5。它们只控制框架摘要，不禁用模型自行编辑。
+
+- `fallback_on_threshold`：仅在 `compaction.enabled=false` 时生效。默认在估算输入超过
+  `context_window - reserve_tokens` 时尝试摘要。300k 窗口默认超过 283616 即可能先于 98% 提醒压缩。
+  设为 `false` 跳过这条路径，不必缩小预留空间。若显式开启自动摘要，仍按其正常阈值执行。
+- `fallback_on_overflow`：独立于 `enabled`。当普通请求返回可识别的上下文溢出错误时，
+  允许尝试一次强制摘要并在成功后重试。关闭、无法摘要、摘要失败或重试仍溢出时返回 `context_full`。
+  本地用量越过 100% 不代表服务端已报错，不会单凭这个数值启动溢出兜底。
+
+推荐配置下，300k 窗口估算达到 270000 时普通提醒，达到 294000 时紧急提醒；
+只有服务端报溢出时框架才尝试摘要。单次工具结果可能直接超过服务端上限，使提醒无法送达。
+若希望完全禁止框架摘要，将 `enabled` 及两个兜底开关均设为 `false`。
