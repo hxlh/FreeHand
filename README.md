@@ -155,6 +155,7 @@ The model-facing side stays this small on purpose. The human-facing side is comp
 browser interface (`freehand web`) and a terminal interface, with streaming Markdown, interrupt, sessions and resume,
 per-turn undo, model switching, cost and context display, and HTML export.
 [`freehand acp`](docs/acp.md) also exposes the same agent over ACP v1 for editors and other local clients.
+For Kettu and existing `acp-…` sessions use the bundled [`freehand-acp`](docs/acp-adapter.md) entry point.
 
 ## Results
 

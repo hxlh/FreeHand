@@ -1,5 +1,7 @@
 # ACP: Freehand in an editor or another client
 
+For Kettu or existing `acp-…` session IDs, see the [bundled adapter](acp-adapter.md) instead.
+
 `freehand acp` exposes Freehand over the stable [Agent Client Protocol v1](https://agentclientprotocol.com/).
 The client starts a local process and exchanges newline-delimited JSON-RPC on stdin/stdout. This is not a network
 server. stdout is reserved for the protocol; diagnostics go to stderr.

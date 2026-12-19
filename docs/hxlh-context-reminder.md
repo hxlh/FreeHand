@@ -6,12 +6,9 @@
 官方 `v0.1.5`（50ffa88）→ `hxlh-main` → `feature/context-reminder`。本地 worktree 与原仓库共享分支，
 不改官方 `main`。测试后审查合入 `hxlh-main`，后续从上游稳定标签合并升级，不跟踪开发版。
 
-由维护者创建自己的 GitHub Fork、推送分支并发布标签（如 `v0.1.5-hxlh.1`）。保留官方 remote，
-另加个人 remote。不要把开发工作区路径、浮动分支或假设的远端地址写入生产依赖。
-另行在 freehand-acp 的 pyproject.toml 中将 freehand-ai Git URL 换成个人 Fork 的发布标签，
-更新 uv.lock 并核对锁定 SHA。包名和 `freehand.runtime.agent.Agent` 接口不变。
-在新隔离环境以 `uv sync --frozen` 安装并跑 ACP 测试，核对模块路径、提交、恢复会话和工具循环。
-确认后切换 Kettu 的 ACP 启动路径并重启，回滚时恢复旧环境和启动配置。不要设置 FREEHAND_ACP_FREEHAND。
+在 `feature/acp-single-repo` 起，适配器与运行时由本仓库同一个 `freehand-ai` wheel 提供。
+发布时锁定 Fork 的标签或提交，不再从另一个仓库安装 `freehand-acp`。安装和兼容性见 [ACP](acp-adapter.md)。
+确认后切换 Kettu 的 `current` 软链接并重新启动相关进程，回滚时恢复旧链接。不要设置 FREEHAND_ACP_FREEHAND。
 
 ## 配置和行为
 
