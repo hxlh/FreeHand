@@ -21,7 +21,7 @@
 {
   "context_reminder": {
     "enabled": true, "warning_ratio": 0.90, "critical_ratio": 0.98,
-    "reset_ratio": 0.85, "repeat_interval": 5, "target_ratio": 0.70
+    "reset_ratio": 0.85, "repeat_interval": 5
   },
   "compaction": {
     "enabled": false,
@@ -38,6 +38,9 @@ FREEHAND_CONTEXT_CRITICAL_RATIO（小数比例），覆盖会话配置。warning
 在 run_turn 主循环中，加载编辑和工具结果、执行原有压缩和进度提示后，在普通模型请求前用
 append_note 提醒。不改变系统提示，不向摘要请求注入，不强制模型编辑。记录用量和级别，不记正文。
 复用 compaction 的实际输入基准加增量估算；历史或请求改变时回退到估算，不能保证服务端接受请求。
+
+两级提醒共用英文空间不足提示、预计用量及 `prompt.md` 原文，不指定摘要方式、保留轮数或裁剪目标。
+旧配置的 `target_ratio` 仍可读取，但不再写入提示词。
 
 ## 两种兜底独立控制
 

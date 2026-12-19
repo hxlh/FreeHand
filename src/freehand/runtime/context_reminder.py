@@ -58,10 +58,11 @@ def level(opts: dict[str, Any], meta: dict[str, Any], tokens: int, window: int) 
     return None
 
 
-def note(level: str, tokens: int, window: int, path: str, target: float) -> str:
-    action = ('CRITICAL: Before continuing, immediately reduce context by editing' if level == 'critical'
-              else 'Context running low. Consider editing')
-    return (f'[harness] {action} {path}. Estimated input: {tokens:,} / {window:,} tokens ({tokens / window:.1%}); '
-            f'{max(0, window - tokens):,} remaining. Aim below {target:.0%}. Summarize older history and remove '
-            'redundant tool outputs. Preserve active instructions, decisions, progress, pending work and paired '
-            'tool calls/results. Avoid printing the entire transcript. Resume the original task after editing.')
+def note(tokens: int, window: int, path: str) -> str:
+    return (f"[harness] Context running low. Consider editing {path}.\n\n"
+            f"Estimated input: {tokens:,} / {window:,} tokens ({tokens / window:.1%}); "
+            f"{max(0, window - tokens):,} remaining.\n\n"
+            "You can edit it to remove, shorten or reorganize anything; "
+            "if the file changes, your version is what gets sent next.\n\n"
+            "Good context management should reduce overhead and remove "
+            "irrelevant information from the context so you can stay more focused and do better work.")

@@ -1729,7 +1729,7 @@ class Agent:
                 level = _reminder.level(reminder, m, tokens, window)
                 if level:
                     path = str(self.h / "transcript.json")
-                    self.append_note(_reminder.note(level, tokens, window, path, reminder["target_ratio"]))
+                    self.append_note(_reminder.note(tokens, window, path))
                     self.journal("context_reminder", level=level, context_tokens_est=tokens, context_window=window)
                     self.save_transcript()
             self.observe("model_call", turn=m["turn"])
