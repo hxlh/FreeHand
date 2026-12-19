@@ -8,6 +8,12 @@ from freehand.runtime import compaction, context_reminder as r
 from test_compaction import agent
 
 
+@pytest.fixture(autouse=True)
+def isolate_reminder_settings(monkeypatch):
+    for key in ('REMINDER', 'WARNING_RATIO', 'CRITICAL_RATIO'):
+        monkeypatch.delenv('FREEHAND_CONTEXT_' + key, raising=False)
+
+
 def test_thresholds_cooldown_and_reset():
     meta = {}
 
@@ -52,7 +58,7 @@ def test_normal_call(tmp_path, enabled, known):
         assert len(server.requests) == 1
         sent = str(server.requests[0]['input'])
         active = enabled and known
-        assert ('CRITICAL:' in sent) == active
+        assert ('[harness] Context running low.' in sent) == active
         assert ('compaction_usage' in a.meta) == active
         if active:
             assert str(a.h / 'transcript.json') in sent
@@ -69,8 +75,8 @@ def test_tool_loop(tmp_path, monkeypatch):
                        compaction={'enabled': False, 'reserve_tokens': 1000})
         monkeypatch.setattr(mod._compaction, 'context_tokens', lambda a: 294000 if a.meta['model_calls'] else 1000)
         assert a.run_turn(interactive=True) == ('replied', 'done')
-        assert 'CRITICAL:' not in str(server.requests[0]['input'])
-        assert 'CRITICAL:' in str(server.requests[1]['input'])
+        assert '[harness] Context running low.' not in str(server.requests[0]['input'])
+        assert '[harness] Context running low.' in str(server.requests[1]['input'])
     finally:
         server.close()
 
@@ -98,7 +104,7 @@ def test_critical_before_overflow_fallback(tmp_path, allow, again):
     def respond():
         seen.append(a._compacting)
         if len(seen) == 1:
-            assert 'CRITICAL:' in str(a.items[-1])
+            assert '[harness] Context running low.' in str(a.items[-1])
         if not a._compacting and (len(seen) == 1 or again):
             raise mod.ModelError(400, 'prompt is too long')
         return {'status': 'completed', 'output': [say('checkpoint' if a._compacting else 'done')],
@@ -115,3 +121,13 @@ def test_fallback_flags_are_boolean(key):
     assert compaction.settings({})[key] is True
     with pytest.raises(ValueError, match=key):
         compaction.validate({key: 1})
+
+
+def test_reminder_only_reports_usage_and_quotes_official_guidance():
+    assert r.note(272542, 300000, 'transcript.json') == (
+        '[harness] Context running low. Consider editing transcript.json.\n\n'
+        'Estimated input: 272,542 / 300,000 tokens (90.8%); 27,458 remaining.\n\n'
+        'You can edit it to remove, shorten or reorganize anything; '
+        'if the file changes, your version is what gets sent next.\n\n'
+        'Good context management should reduce overhead and remove irrelevant information '
+        'from the context so you can stay more focused and do better work.')
