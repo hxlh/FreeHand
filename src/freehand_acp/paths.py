@@ -32,15 +32,17 @@ def to_local_path(value: str) -> str:
     if v[:5].lower() == "file:":
         parts = urlsplit(v)
         host, path = parts.netloc, unquote(parts.path)
-        if host.lower() in ("wsl.localhost", "wsl$"):
+        if host.lower() in ("wsl.localhost", "wsl$") and is_wsl():
             # file://wsl.localhost/Ubuntu/home/me/app: the first segment is the distribution
             segments = path.lstrip("/").split("/", 1)
             return "/" + (segments[1] if len(segments) > 1 else "")
+        if host.lower() in ("wsl.localhost", "wsl$"):
+            v = f"//{host}{path}"
         if host and host.lower() != "localhost":
             v = f"//{host}{path}"
         else:
             v = path[1:] if re.match(r"^/[A-Za-z]:(/|$)", path) else path   # file:///D:/x -> D:/x
-    m = _WSL_UNC.match(v)
+    m = _WSL_UNC.match(v) if is_wsl() else None
     if m:
         return (m.group("rest") or "/").replace("\\", "/")
     if _DRIVE.match(v) and os.name == "posix":

@@ -27,17 +27,24 @@ def command() -> list[str]:
     """How to run Freehand: $FREEHAND_ACP_FREEHAND (a command line), else the bundled CLI or PATH."""
     configured = os.environ.get("FREEHAND_ACP_FREEHAND")
     if configured:
+        if os.name == "nt":
+            direct = Path(configured.strip('"'))
+            if direct.is_file():
+                return [str(direct)]
         return shlex.split(configured)
-    bundled = Path(sys.executable).with_name("freehand")
-    if bundled.is_file() and os.access(bundled, os.X_OK):
-        return [str(bundled)]
+    names = ("freehand.exe", "freehand") if os.name == "nt" else ("freehand",)
+    for name in names:
+        bundled = Path(sys.executable).with_name(name)
+        if bundled.is_file() and (os.name == "nt" or os.access(bundled, os.X_OK)):
+            return [str(bundled)]
     found = shutil.which("freehand")
     if found:
         return [found]
     for folder in (Path(sys.argv[0]).resolve().parent, Path.home() / ".local" / "bin"):
-        candidate = folder / "freehand"
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return [str(candidate)]
+        for name in names:
+            candidate = folder / name
+            if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
+                return [str(candidate)]
     return ["freehand"]
 
 

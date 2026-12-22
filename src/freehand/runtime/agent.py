@@ -2009,6 +2009,7 @@ class Agent:
             if resp.get("_steered"):
                 self.steered(list(resp["_steered"]))
             self.account(resp)
+            overflow_compacted = False
             rollback = None
             if checkpoint is not None:
                 self.meta["compaction_usage"] = {**checkpoint, "tokens": m["last_context_tokens"]}

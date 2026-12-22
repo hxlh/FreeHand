@@ -7,6 +7,10 @@ All notable changes to Freehand are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Native Windows support for the bundled Python ACP adapter: editor-launched Freehand can use Git Bash, Windows
+  process-tree cancellation, native workspace/session locks and Windows project paths without Node.js.
+
+### Added
 - Complete multiple skills with `/` while composing a terminal message, without sending it early (#772).
 - Show the output of a personal status command above the terminal footer, with optional idle refresh (#739).
 

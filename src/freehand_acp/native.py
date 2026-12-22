@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from freehand.runtime import osutil
+
 
 def interpreter(argv: list[str]) -> list[str]:
     """Find the Python behind a pip/uv/pipx Freehand entry point, or use an explicit override."""
@@ -18,6 +20,11 @@ def interpreter(argv: list[str]) -> list[str]:
         return [str(Path(override).expanduser())]
     if len(argv) != 1:
         return []
+    if sys.platform == "win32":
+        executable = Path(argv[0]).absolute()
+        python = Path(sys.executable).absolute()
+        if os.path.normcase(str(executable.parent)) == os.path.normcase(str(python.parent)):
+            return [str(python)]
     from shutil import which
 
     path = which(argv[0])
@@ -95,31 +102,37 @@ def _snapshot_turn(snaps: Any, run: Any) -> Any:
 @contextlib.contextmanager
 def _workspace_lock(git_dir: Path, *, exclusive: bool):
     """Keep a confirmed restore from racing another ACP turn in the same workspace."""
-    import fcntl
-
     git_dir.mkdir(parents=True, exist_ok=True)
     with (git_dir / "freehand-acp-turn.lock").open("a+") as lock:
-        mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
         try:
-            fcntl.flock(lock, mode | fcntl.LOCK_NB)
-        except BlockingIOError:
+            osutil.lock(lock, exclusive=exclusive, blocking=False)
+        except OSError:
             raise ValueError("An ACP turn or restore is active in this folder. Wait for it to finish.") from None
-        yield
+        try:
+            yield
+        finally:
+            osutil.unlock(lock)
 
 
 @contextlib.contextmanager
 def _session_lock(d: Path):
     """Coordinate mutations with the native runtime, without loading credentials or an Agent."""
-    import fcntl
-
-    state = d / ".state"
-    state.mkdir(exist_ok=True)
-    with (state / "session.lock").open("a+") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("The Freehand session is active elsewhere; wait for its turn to finish.") from None
+    if not osutil.can_lock():
         yield
+        return
+    from freehand.runtime.auth import home
+
+    path = osutil.session_lock_path(d, home())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+") as lock:
+        try:
+            osutil.lock(lock, blocking=False)
+        except OSError:
+            raise ValueError("The Freehand session is active elsewhere; wait for its turn to finish.") from None
+        try:
+            yield
+        finally:
+            osutil.unlock(lock)
 
 
 def _operate(operation: str, data: dict[str, Any]) -> Any:

@@ -1,18 +1,19 @@
 """One run of `freehand -p - --json`: start it, read its events, stop it.
 
-Stopping sends SIGINT first, which Freehand treats as the person interrupting: it closes the open tool calls in its
-transcript, records the interruption and exits with 130, so the next prompt resumes a consistent session. SIGTERM and
-SIGKILL follow only if it does not exit in time.
+Stopping sends the platform interrupt first, which Freehand treats as the person interrupting: it closes the open
+tool calls in its transcript, records the interruption and exits cleanly, so the next prompt resumes a consistent
+session. Forced process-tree termination follows only if it does not exit in time.
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
 import json
-import os
 import signal
 from collections import deque
 from typing import Any, AsyncIterator
+
+from freehand_acp import platform
 
 LINE_LIMIT = 64 * 1024 * 1024        # a tool_end line carries a whole command output
 INTERRUPT_GRACE_S = 15.0
@@ -32,7 +33,7 @@ class FreehandRun:
         self.proc = await asyncio.create_subprocess_exec(
             *self.argv, cwd=self.cwd, env=self.env, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, limit=LINE_LIMIT,
-            start_new_session=True)
+            **platform.async_process_options(process_group=True))
         assert self.proc.stdin is not None
         self.proc.stdin.write(self.message.encode("utf-8"))
         with contextlib.suppress(BrokenPipeError, ConnectionResetError):
@@ -83,16 +84,17 @@ class FreehandRun:
         if not self.running:
             return
         assert self.proc is not None
-        for sig, grace in ((signal.SIGINT, INTERRUPT_GRACE_S), (signal.SIGTERM, TERMINATE_GRACE_S)):
-            with contextlib.suppress(ProcessLookupError):
+        signals = ((getattr(signal, "CTRL_BREAK_EVENT", 1), INTERRUPT_GRACE_S),) if platform.osutil.WINDOWS else (
+            (signal.SIGINT, INTERRUPT_GRACE_S), (signal.SIGTERM, TERMINATE_GRACE_S))
+        for sig, grace in signals:
+            with contextlib.suppress(OSError, ProcessLookupError, ValueError):
                 self.proc.send_signal(sig)
             try:
                 await asyncio.wait_for(asyncio.shield(self.proc.wait()), grace)
                 return
             except asyncio.TimeoutError:
                 continue
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(self.proc.pid, signal.SIGKILL)
+        platform.kill_process_tree(self.proc)
 
     def stderr_text(self, lines: int = 12) -> str:
         return "\n".join(list(self.stderr_tail)[-lines:])

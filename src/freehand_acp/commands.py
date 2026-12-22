@@ -7,14 +7,13 @@ import json
 import logging
 import os
 import re
-import signal
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from acp.schema import AvailableCommand, AvailableCommandInput, AvailableCommandsUpdate, UnstructuredCommandInput
 
-from freehand_acp import freehand, native
+from freehand_acp import freehand, native, platform
 from freehand_acp.prompt import standalone_text
 from freehand_acp.store import SessionRecord, home
 
@@ -138,7 +137,7 @@ async def _capture(argv: list[str], cwd: str, payload: bytes | None = None, *, t
         with tempfile.TemporaryFile() as out:
             launch = asyncio.create_task(asyncio.create_subprocess_exec(
                 *argv, cwd=cwd, stdin=asyncio.subprocess.PIPE if payload is not None else asyncio.subprocess.DEVNULL,
-                stdout=out, stderr=asyncio.subprocess.DEVNULL, start_new_session=True))
+                stdout=out, stderr=asyncio.subprocess.DEVNULL, **platform.async_process_options()))
             try:
                 proc = await asyncio.shield(launch)
                 await asyncio.wait_for(proc.communicate(payload), timeout)
@@ -146,7 +145,7 @@ async def _capture(argv: list[str], cwd: str, payload: bytes | None = None, *, t
                 if proc is None:
                     proc = await launch
                 with contextlib.suppress(ProcessLookupError):
-                    os.killpg(proc.pid, signal.SIGKILL)
+                    platform.kill_process_tree(proc)
                 await proc.wait()
                 raise
             out.seek(0)
@@ -246,12 +245,12 @@ async def _export(cwd: str, freehand_id: str, fmt: str) -> str:
         with os.fdopen(fd, "wb") as out:
             proc = await asyncio.create_subprocess_exec(
                 *argv, cwd=cwd, stdin=asyncio.subprocess.DEVNULL, stdout=out,
-                stderr=asyncio.subprocess.DEVNULL, start_new_session=True)
+                stderr=asyncio.subprocess.DEVNULL, **platform.async_process_options())
             try:
                 rc = await asyncio.wait_for(proc.wait(), EXPORT_TIMEOUT_S)
             except (asyncio.TimeoutError, asyncio.CancelledError):
                 with contextlib.suppress(ProcessLookupError):
-                    os.killpg(proc.pid, signal.SIGKILL)
+                    platform.kill_process_tree(proc)
                 await proc.wait()
                 raise
         if rc != 0:

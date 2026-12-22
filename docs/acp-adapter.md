@@ -39,8 +39,9 @@ step), and Freehand runs its own commands rather than the editor's terminal.
 ## Requirements
 
 - Freehand credentials (`freehand login`, or an API key / gateway in `~/.freehand/config.json`).
-  Freehand runs on macOS and Linux; on Windows, use WSL (see below).
 - Python 3.10 or later, and [uv](https://docs.astral.sh/uv/) (recommended).
+- On native Windows Preview, install Git for Windows; the Freehand agent uses its Git Bash shell. The Windows
+  preview is source-only; follow [the Windows guide](windows.md) to install it. Linux under WSL2 remains supported.
 
 **Freehand has no sandbox:** the model's commands run with your permissions and nothing asks first. That stays true
 when an editor drives it. Read [Freehand's security notes](https://github.com/microsoft/FreeHand/blob/main/docs/security.md).
@@ -74,6 +75,13 @@ Add a custom agent to your Zed settings:
 
 Then pick **Freehand** in the agent panel's new-thread menu. If Zed cannot find the command, use the full path from
 `which freehand-acp`.
+
+### Zed on native Windows (Preview)
+
+Install Freehand and the adapter from the Windows source checkout using the instructions in
+[windows.md](windows.md). Git for Windows provides the Bash runtime. In Zed's custom agent settings, use
+`freehand-acp.exe` as the command and leave `args` empty, as in the macOS/Linux example above. This native Windows
+preview is not included in the PyPI `freehand-ai` 0.1.6 package.
 
 ### Zed on Windows, with Freehand in WSL
 

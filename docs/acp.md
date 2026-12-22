@@ -142,9 +142,12 @@ Opening an ACP session does not automatically trust its project. Existing Freeha
 whether project instructions and skills are included, exactly as with other session entry points. Run Freehand
 interactively in the project if you want to make that trust decision. See [security.md](security.md).
 
-Freehand supports macOS and Linux, and Windows through WSL. In WSL the agent, `cwd`, command paths and loopback MCP
-endpoint must be reachable from the same environment; a Windows host's `127.0.0.1` is not necessarily the agent's.
-Native Windows execution is not added by this adapter.
+The built-in `freehand acp` command uses Unix sockets and is not available on native Windows. The extended Python
+`freehand-acp` adapter in this fork uses stdio instead and is available in the Windows source preview; see
+[acp-adapter.md](acp-adapter.md) and [windows.md](windows.md). On Windows its command runner uses Git Bash, so install
+Git for Windows and keep the ACP client, project path and loopback MCP endpoint in the same Windows environment.
+Windows clients can also run Freehand inside WSL2, where the agent, `cwd`, command paths and loopback MCP endpoint
+must all be reachable from that WSL distribution.
 
 ## Verification
 

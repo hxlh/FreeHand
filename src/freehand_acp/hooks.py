@@ -6,11 +6,11 @@ import contextlib
 import json
 import logging
 import os
-import signal
 import tempfile
 from pathlib import Path
 from typing import Any
 
+from freehand_acp import platform
 from freehand_acp.store import home
 
 log = logging.getLogger("freehand_acp.hooks")
@@ -65,7 +65,7 @@ async def _call(argv: list[str], payload: dict[str, Any], timeout: float, label:
         # Spool output off the ACP channel; don't log memory or hook stderr.
         with tempfile.TemporaryFile() as out:
             proc = await asyncio.create_subprocess_exec(
-                *argv, cwd=payload["cwd"], env=env, start_new_session=True,
+                *argv, cwd=payload["cwd"], env=env, **platform.async_process_options(),
                 stdin=asyncio.subprocess.PIPE, stdout=out, stderr=asyncio.subprocess.DEVNULL)
             try:
                 data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -93,7 +93,7 @@ async def _call(argv: list[str], payload: dict[str, Any], timeout: float, label:
 
 def _kill(proc: Any) -> None:
     with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(proc.pid, signal.SIGKILL)
+        platform.kill_process_tree(proc)
 
 
 async def _filter_prompt(payload: dict[str, Any], parts: list[str]) -> str | None:

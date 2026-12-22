@@ -527,6 +527,34 @@ def test_fallback_summarizes_once_on_overflow_then_retries(tmp_path):
     assert seen == [False, True, False]
 
 
+def test_overflow_fallback_can_run_again_after_a_successful_tool_turn(tmp_path):
+    a, mod = agent(tmp_path, compaction={"enabled": False})
+    forced = []
+    normal_calls = 0
+
+    def compact(force=False):
+        if force:
+            forced.append(True)
+            return True
+        return False
+
+    def respond():
+        nonlocal normal_calls
+        if a._compacting:
+            return {"status": "completed", "output": [say("checkpoint")]}
+        normal_calls += 1
+        if normal_calls in (1, 3):
+            raise mod.ModelError(400, "prompt is too long")
+        if normal_calls == 2:
+            return {"status": "completed", "output": [call("bash", 1, command="true")]}
+        return {"status": "completed", "output": [say("finished")]}
+
+    a.compact_context = compact
+    a.call_model = respond
+    assert a.run_turn(interactive=True) == ("replied", "finished")
+    assert normal_calls == 4 and len(forced) == 2
+
+
 def test_explicit_summaries_ignore_fallback_switches(tmp_path):
     a, _ = agent(tmp_path, compaction={"enabled": True, "fallback_on_threshold": False, "fallback_on_overflow": False})
     seen = summarizing(a)

@@ -23,13 +23,7 @@ class SessionAgent(Agent):
 
     def run_turn(self, interactive: bool = False) -> tuple[str, str]:
         # submit holds the native session lock here. Never change the process cwd.
-        run = super().run_turn
-        try:
-            return native.with_checkpoint(self, self.cwd, lambda: run(interactive=interactive))
-        except Cancelled:
-            # v0.1.5 leaves repair to its caller. Do it before submit releases the lock.
-            self.interrupted()
-            raise
+        return native.with_checkpoint(self, self.cwd, lambda: Agent.run_turn(self, interactive=interactive))
 
 
 class Runtime:
